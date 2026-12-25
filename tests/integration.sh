@@ -37,8 +37,10 @@ case "${1:-}" in
 esac
 EOF
 
+# Only 127.0.0.1 answers, so SSH hosts look online and the LAN scan stays empty.
 cat > "$HOME/bin/ping" <<'EOF'
 #!/bin/sh
+case "$*" in *127.0.0.1*) exit 0 ;; esac
 exit 1
 EOF
 
@@ -47,6 +49,7 @@ cat > "$HOME/bin/ip" <<'EOF'
 case "$*" in
     *"route show to default"*) echo "default via 10.0.0.1 dev eth0" ;;
     *"addr show dev eth0"*)    echo "2: eth0 inet 10.0.0.5/24 brd 10.0.0.255 scope global" ;;
+    *"neigh show 127.0.0.1"*)  echo "127.0.0.1 dev lo lladdr 02:00:00:00:00:99 REACHABLE" ;;
     *neigh*)                   : ;;
 esac
 exit 0
@@ -72,6 +75,7 @@ printf 'Host testbox sshonly\n' > "$HOME/.ssh/config"
 if "$WAKE" ls | grep -q "sshonly"; then fail "ignore hides host"; fi
 "$WAKE" ignore --undo sshonly > /dev/null || fail "ignore --undo"
 "$WAKE" status --json | grep -q '"host":"testbox"' || fail "status --json"
+grep -A2 "Host sshonly" "$HOME/.wol_hosts" | grep -q "02:00:00:00:00:99" || fail "status learns a missing MAC"
 "$WAKE" status grp > /dev/null || fail "status <group>"
 
 "$WAKE" add box2 --mac 11-22-33-44-55-66 --port 8080 | grep -q "Added 'box2'" || fail "add"
