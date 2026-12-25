@@ -24,7 +24,8 @@ func NewRootCmd(a *App) *cobra.Command {
 		Long: `wake — wake your machines over the network (Wake-on-LAN) and control them over SSH
 
 A <target> is a host name, a group name, a raw MAC address, or the word 'all'.
-Hosts live in ssh-config-style blocks in ~/.wol_hosts; groups in ~/.wol_groups.
+Hosts come from ~/.ssh/config. ~/.wol_hosts adds their wake data (MAC, relay)
+and machines without SSH; groups live in ~/.wol_groups.
 
 Remote wake: a Wake-on-LAN packet only travels on the local network. To wake a
 machine from outside your home, keep one always-on device on its LAN (a Pi, NAS,
