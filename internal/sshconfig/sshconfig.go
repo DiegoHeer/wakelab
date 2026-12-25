@@ -17,21 +17,26 @@ const maxIncludeDepth = 16
 // (*, ?, !name) and Match blocks name no single host and are skipped. A
 // missing file gives nil.
 func Hosts(path string) []string {
-	r := reader{baseDir: filepath.Dir(path), seen: map[string]bool{}}
+	r := reader{baseDir: filepath.Dir(path), seen: map[string]bool{}, read: map[string]bool{}}
 	r.readFile(path, 0)
 	return r.names
 }
 
 type reader struct {
 	baseDir string
-	seen    map[string]bool
+	seen    map[string]bool // host names already listed
+	read    map[string]bool // files already read
 	names   []string
 }
 
 func (r *reader) readFile(path string, depth int) {
-	if depth > maxIncludeDepth {
+	// Each file is read once: names are deduped anyway, and a config that
+	// includes itself several times would otherwise grow exponentially.
+	key := canonical(path)
+	if depth > maxIncludeDepth || r.read[key] {
 		return
 	}
+	r.read[key] = true
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return
@@ -90,4 +95,12 @@ func splitLine(line string) (string, []string) {
 	rest := strings.TrimLeft(line[end:], " \t")
 	rest = strings.TrimPrefix(rest, "=")
 	return keyword, strings.Fields(rest)
+}
+
+func canonical(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+	abs, _ := filepath.Abs(path)
+	return abs
 }
