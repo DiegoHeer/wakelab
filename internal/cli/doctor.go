@@ -103,6 +103,10 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 				}
 			}
 
+			if names := wakeOnlyNames(targets); len(names) > 0 {
+				fmt.Fprintf(a.Out, "info wake-only hosts (not in ~/.ssh/config): %s — renamed one in ~/.ssh/config? 'wake rm <old>', then 'wake edit <new> --mac <MAC>'\n", strings.Join(names, " "))
+			}
+
 			for _, n := range sshHosts {
 				if host.Reserved(n) {
 					warn("'%s' in ~/.ssh/config is a wake command word; wake can't target it by name", n)
@@ -154,4 +158,14 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 			return nil
 		},
 	}
+}
+
+func wakeOnlyNames(hosts []host.Host) []string {
+	var names []string
+	for _, h := range hosts {
+		if h.WakeOnly && h.Mac != "" {
+			names = append(names, h.Name)
+		}
+	}
+	return names
 }

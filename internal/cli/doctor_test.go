@@ -129,3 +129,14 @@ func TestDoctorWarnsAboutSSHHostWithReservedName(t *testing.T) {
 	}
 	mustContain(t, env.out.String(), "'status' in ~/.ssh/config is a wake command word")
 }
+
+func TestDoctorListsWakeOnlyHostsWithARenameHint(t *testing.T) {
+	env := newTestEnv(t, "Host nas\n    Mac        aa:bb:cc:dd:ee:01\n\nHost pc\n    Mac        aa:bb:cc:dd:ee:02\n", "")
+	env.writeSSHConfig(t, "Host storage\n")
+	if err := env.run("doctor"); err != nil {
+		t.Fatalf("doctor: %v", err)
+	}
+	out := env.out.String()
+	mustContain(t, out, "info wake-only hosts (not in ~/.ssh/config): nas pc", "renamed")
+	mustContain(t, out, "0 warning(s)")
+}
