@@ -132,8 +132,9 @@ func (a *App) statusJSON(ctx context.Context, hosts []host.Host, checkPort strin
 	a.learnMacs(ctx, hosts, statuses)
 	rows := make([]statusRow, len(hosts))
 	for i, h := range hosts {
-		var port any = h.ReadyPort()
-		if n, err := strconv.Atoi(h.ReadyPort()); err == nil {
+		ready := a.readyPort(ctx, h)
+		var port any = ready
+		if n, err := strconv.Atoi(ready); err == nil {
 			port = n
 		}
 		rows[i] = statusRow{

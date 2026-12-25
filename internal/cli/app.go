@@ -144,6 +144,18 @@ func (a *App) hostIP(ctx context.Context, name string) string {
 	return sshexec.SSHOption(ctx, a.Runner, name, "hostname")
 }
 
+// readyPort is the TCP port that means "up": the Port in ~/.wol_hosts, else
+// the host's SSH port from ~/.ssh/config, else 22.
+func (a *App) readyPort(ctx context.Context, h host.Host) string {
+	if h.Port != "" {
+		return h.Port
+	}
+	if port := sshexec.SSHOption(ctx, a.Runner, h.Name, "port"); host.ValidPort(port) {
+		return port
+	}
+	return h.ReadyPort()
+}
+
 // ANSI colors, empty when stdout is not a terminal (parity with the Bash tool).
 const (
 	ansiGreen  = "\x1b[32m"
@@ -185,7 +197,7 @@ func (a *App) statusOf(ctx context.Context, h host.Host, checkPort string, useHo
 	if checkPort != "" {
 		port = checkPort
 	} else if useHostPort {
-		port = h.ReadyPort()
+		port = a.readyPort(ctx, h)
 	}
 	up := false
 	if port != "" {
