@@ -7,7 +7,6 @@ import (
 
 	"github.com/DiegoHeer/wakelab/internal/config"
 	"github.com/DiegoHeer/wakelab/internal/host"
-	"github.com/DiegoHeer/wakelab/internal/sshexec"
 	"github.com/spf13/cobra"
 )
 
@@ -82,7 +81,6 @@ func parseNeighMac(stdout string) string {
 
 func newAddCmd(a *App) *cobra.Command {
 	var (
-		viaSSH bool
 		fromIP string
 		rawMac string
 		bcast  string
@@ -91,10 +89,12 @@ func newAddCmd(a *App) *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "add <name>",
-		Short: "add a host (--ssh | --ip <IP> | --mac <MAC>)",
-		Long: `wake add — add a host to ~/.wol_hosts
+		Short: "add a wake-only machine (--ip <IP> | --mac <MAC>)",
+		Long: `wake add — add a machine that is not in ~/.ssh/config
 
-  wake add <name> --ssh          get the MAC via the host's SSH-config IP
+Hosts in ~/.ssh/config are already listed; set their wake data with
+'wake edit <host> --mac <MAC>'.
+
   wake add <name> --ip <IP>      get the MAC by pinging that IP
   wake add <name> --mac <MAC>    use a MAC address you provide
 
@@ -103,10 +103,10 @@ Optional extras (any source above):
   --port <N>         readiness port for 'status --port' and 'wake --wait'
   --via <relay>      send the wake from this SSH relay on the target's LAN
 
---ssh and --ip need the machine to be online right now.
+--ip needs the machine to be online right now.
 
 Remote wake: a relay is any always-on SSH host on the target's LAN (reachable
-directly, or over Tailscale/VPN). With --via, the --ssh and --ip MAC lookup also
+directly, or over Tailscale/VPN). With --via, the --ip MAC lookup also
 runs on the relay, so you can add a host on a remote subnet without knowing its
 MAC in advance.`,
 		Args: cobra.ExactArgs(1),
@@ -121,6 +121,9 @@ MAC in advance.`,
 			if err != nil {
 				return err
 			}
+			if a.inSSHConfig(name) {
+				return fmt.Errorf("'%s' is in ~/.ssh/config already; set its MAC with 'wake edit %s --mac <MAC>'", name, name)
+			}
 			if err := checkNewName(a, name, hosts, groups); err != nil {
 				return err
 			}
@@ -129,15 +132,6 @@ MAC in advance.`,
 			}
 			mac := rawMac
 			switch {
-			case viaSSH:
-				ip := sshexec.SSHOption(ctx, a.Runner, name, "hostname")
-				if ip == "" {
-					return fmt.Errorf("no IP for '%s' in SSH config", name)
-				}
-				mac = a.discoverMac(ctx, via, ip)
-				if mac == "" {
-					return fmt.Errorf("could not read MAC for '%s' (%s). Is it online?", name, ip)
-				}
 			case fromIP != "":
 				mac = a.discoverMac(ctx, via, fromIP)
 				if mac == "" {
@@ -145,7 +139,7 @@ MAC in advance.`,
 				}
 			}
 			if mac == "" {
-				return fmt.Errorf("usage: wake add <name> (--ssh | --ip <IP> | --mac <MAC>) [--broadcast <IP>] [--port <N>] [--via <relay>]")
+				return fmt.Errorf("usage: wake add <name> (--ip <IP> | --mac <MAC>) [--broadcast <IP>] [--port <N>] [--via <relay>]")
 			}
 			mac = host.NormalizeMac(mac)
 			if mac == "" {
@@ -172,7 +166,6 @@ MAC in advance.`,
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&viaSSH, "ssh", false, "get the MAC via the host's SSH-config IP")
 	cmd.Flags().StringVar(&fromIP, "ip", "", "get the MAC by pinging this IP")
 	cmd.Flags().StringVar(&rawMac, "mac", "", "use this MAC address")
 	cmd.Flags().StringVar(&bcast, "broadcast", "", "wake broadcast address")

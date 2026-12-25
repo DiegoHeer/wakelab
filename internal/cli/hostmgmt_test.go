@@ -100,30 +100,6 @@ func TestAddViaRelayIP(t *testing.T) {
 	mustContain(t, env.hostsText(t), "Host nas", "aa:bb:cc:dd:ee:22", "proxmox")
 }
 
-func TestAddViaRelaySSH(t *testing.T) {
-	env := newTestEnv(t, "", "")
-	env.app.Runner = relayNeighRunner(
-		map[string]string{"nas": "192.168.1.50"},
-		map[string]string{"192.168.1.50": "AA:BB:CC:DD:EE:33"},
-	)
-	if err := env.run("add", "nas", "--ssh", "--via", "proxmox"); err != nil {
-		t.Fatalf("add --ssh --via: %v", err)
-	}
-	mustContain(t, env.hostsText(t), "Host nas", "aa:bb:cc:dd:ee:33", "proxmox")
-}
-
-func TestAddViaSSH(t *testing.T) {
-	env := newTestEnv(t, "", "")
-	env.app.Runner = neighRunner(
-		map[string]string{"nas": "192.168.1.50"},
-		map[string]string{"192.168.1.50": "AA:BB:CC:DD:EE:11"},
-	)
-	if err := env.run("add", "nas", "--ssh"); err != nil {
-		t.Fatalf("add --ssh: %v", err)
-	}
-	mustContain(t, env.hostsText(t), "Host nas", "aa:bb:cc:dd:ee:11")
-}
-
 func TestAddViaIPOffline(t *testing.T) {
 	env := newTestEnv(t, "", "")
 	env.app.Runner = neighRunner(nil, nil)

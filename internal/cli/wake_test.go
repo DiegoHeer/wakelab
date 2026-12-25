@@ -85,13 +85,13 @@ func TestWakeUnknownTarget(t *testing.T) {
 
 func TestWakeSkipsHostWithoutMac(t *testing.T) {
 	env := newTestEnv(t, "Host nomac\n", "")
-	if err := env.run("nomac"); err != nil {
-		t.Fatalf("wake nomac: %v", err)
+	if err := env.run("nomac"); err == nil {
+		t.Fatal("wake nomac: want a non-zero exit")
 	}
 	if len(env.sent) != 0 {
 		t.Errorf("sent = %v, want none", env.sent)
 	}
-	mustContain(t, env.out.String(), "skip nomac (no MAC)")
+	mustContain(t, env.errb.String(), "nomac: no MAC yet")
 }
 
 func TestWakeRawMac(t *testing.T) {

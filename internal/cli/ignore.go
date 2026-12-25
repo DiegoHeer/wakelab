@@ -61,7 +61,11 @@ func (a *App) unignore(text string, h host.Host) error {
 	if !h.Ignored {
 		return fmt.Errorf("'%s' is not ignored", h.Name)
 	}
-	if err := config.Save(a.HostsPath, config.UnsetKey(text, h.Name, "Ignore")); err != nil {
+	text = config.UnsetKey(text, h.Name, "Ignore")
+	if block, _ := config.FindHost(text, h.Name); !h.WakeOnly && block == (host.Host{Name: h.Name}) {
+		text = config.RemoveHost(text, h.Name) // the SSH config still lists it
+	}
+	if err := config.Save(a.HostsPath, text); err != nil {
 		return err
 	}
 	fmt.Fprintf(a.Out, "'%s' is no longer ignored\n", h.Name)

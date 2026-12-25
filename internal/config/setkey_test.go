@@ -64,10 +64,10 @@ func TestUnsetKeyRemovesLineAndKeepsBlock(t *testing.T) {
 	}
 }
 
-func TestUnsetKeyDropsBlockLeftEmpty(t *testing.T) {
+func TestUnsetKeyKeepsBlockLeftEmpty(t *testing.T) {
 	text := "Host gh\n    Ignore     yes\n\nHost box\n    Mac        cc:cc:cc:cc:cc:cc\n"
 	got := UnsetKey(text, "gh", "Ignore")
-	want := "Host box\n    Mac        cc:cc:cc:cc:cc:cc\n"
+	want := "Host gh\n\nHost box\n    Mac        cc:cc:cc:cc:cc:cc\n"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}

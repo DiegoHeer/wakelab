@@ -24,8 +24,7 @@ func SetKey(text, name, key, value string) string {
 	return strings.Join(lines, "\n")
 }
 
-// UnsetKey removes every line of key from the block named name. A block left
-// with no keys at all is removed too.
+// UnsetKey removes every line of key from the block named name.
 func UnsetKey(text, name, key string) string {
 	lines := strings.Split(text, "\n")
 	start, end := blockRange(lines, name)
@@ -38,13 +37,8 @@ func UnsetKey(text, name, key string) string {
 			kept = append(kept, l)
 		}
 	}
-	keptEnd := len(kept)
 	kept = append(kept, lines[end:]...)
-	out := strings.Join(kept, "\n")
-	if lastKeyLine(kept, start, keptEnd) == start {
-		return RemoveHost(out, name)
-	}
-	return out
+	return strings.Join(kept, "\n")
 }
 
 // blockRange returns the index of name's Host line and the index just past

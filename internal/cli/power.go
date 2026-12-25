@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/DiegoHeer/wakelab/internal/host"
 	"github.com/DiegoHeer/wakelab/internal/sshexec"
 	"github.com/spf13/cobra"
 )
@@ -39,6 +40,9 @@ unless you pass -y. Uses sudo automatically when your SSH user is not root.`,
 			names, ok := resolveNames(target, hosts, groups)
 			if !ok {
 				return fmt.Errorf("unknown host or group '%s'", target)
+			}
+			if target == "all" {
+				names = withMac(names, hosts)
 			}
 			if len(names) == 0 {
 				return fmt.Errorf("target '%s' has no hosts", target)
@@ -91,4 +95,16 @@ func newRestartCmd(a *App) *cobra.Command {
 func newSuspendCmd(a *App) *cobra.Command {
 	return newPowerCmd(a, "suspend", "systemctl suspend", "Suspend",
 		"\nRuns 'systemctl suspend' on each host. Wake it again later with 'wake <target>'.\n")
+}
+
+// withMac keeps the hosts that have a MAC: for 'all', power commands act only
+// on machines set up for waking, not on every SSH host (relays, cloud servers).
+func withMac(names []string, hosts []host.Host) []string {
+	var out []string
+	for _, n := range names {
+		if findHost(hosts, n).Mac != "" {
+			out = append(out, n)
+		}
+	}
+	return out
 }

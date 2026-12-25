@@ -65,10 +65,11 @@ func (a *App) runWake(ctx context.Context, target string, opts wakeOptions) erro
 	}
 
 	var woken []host.Host
+	var skipped []string
 	for _, name := range names {
 		h := findHost(hosts, name)
 		if h.Mac == "" {
-			fmt.Fprintf(a.Out, "%sskip %s (no MAC)%s\n", a.color(ansiYellow), name, a.color(ansiReset))
+			skipped = append(skipped, name)
 			continue
 		}
 		relay := h.Via
@@ -93,6 +94,9 @@ func (a *App) runWake(ctx context.Context, target string, opts wakeOptions) erro
 			}
 		}
 		woken = append(woken, h)
+	}
+	if err := a.reportSkipped(target, skipped); err != nil && !opts.wait {
+		return err
 	}
 	if !opts.wait {
 		return nil
@@ -129,5 +133,26 @@ func (a *App) waitForHosts(ctx context.Context, hosts []host.Host, waitPort stri
 		a.Sleep(2 * time.Second)
 	}
 	fmt.Fprintf(a.Out, "%sTimeout: not all hosts came online.%s\n", a.color(ansiRed), a.color(ansiReset))
+	return errSilent
+}
+
+// reportSkipped tells about hosts that have no MAC. For 'all' that is normal
+// (every SSH host is listed), so it is one quiet line; a host or group the
+// user named fails the command.
+func (a *App) reportSkipped(target string, skipped []string) error {
+	if len(skipped) == 0 {
+		return nil
+	}
+	if target == "all" {
+		noun := "hosts"
+		if len(skipped) == 1 {
+			noun = "host"
+		}
+		fmt.Fprintf(a.Err, "%d %s skipped (no MAC yet)\n", len(skipped), noun)
+		return nil
+	}
+	for _, name := range skipped {
+		fmt.Fprintf(a.Err, "%s: no MAC yet — set it with 'wake edit %s --mac <MAC>'\n", name, name)
+	}
 	return errSilent
 }
