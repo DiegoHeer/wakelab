@@ -42,7 +42,7 @@ unless you pass -y. Uses sudo automatically when your SSH user is not root.`,
 				return fmt.Errorf("unknown host or group '%s'", target)
 			}
 			if target == "all" {
-				names = withMac(names, hosts)
+				names = a.wakeableOverSSH(names, hosts)
 			}
 			if len(names) == 0 {
 				return fmt.Errorf("target '%s' has no hosts", target)
@@ -97,12 +97,13 @@ func newSuspendCmd(a *App) *cobra.Command {
 		"\nRuns 'systemctl suspend' on each host. Wake it again later with 'wake <target>'.\n")
 }
 
-// withMac keeps the hosts that have a MAC: for 'all', power commands act only
-// on machines set up for waking, not on every SSH host (relays, cloud servers).
-func withMac(names []string, hosts []host.Host) []string {
+// wakeableOverSSH keeps the hosts that have a MAC and an SSH entry: for
+// 'all', power commands act only on machines set up for waking (not relays or
+// cloud servers), and skip wake-only machines they cannot reach.
+func (a *App) wakeableOverSSH(names []string, hosts []host.Host) []string {
 	var out []string
 	for _, n := range names {
-		if findHost(hosts, n).Mac != "" {
+		if h := findHost(hosts, n); h.Mac != "" && !h.WakeOnly {
 			out = append(out, n)
 		}
 	}
