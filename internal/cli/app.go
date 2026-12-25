@@ -145,10 +145,11 @@ func (a *App) hostIP(ctx context.Context, name string) string {
 }
 
 // readyPort is the TCP port that means "up": the Port in ~/.wol_hosts, else
-// the host's SSH port from ~/.ssh/config, else 22.
+// the SSH port from ~/.ssh/config (SSH hosts only, so a 'Host *' Port does
+// not leak onto wake-only machines), else 22.
 func (a *App) readyPort(ctx context.Context, h host.Host) string {
-	if h.Port != "" {
-		return h.Port
+	if h.Port != "" || h.WakeOnly {
+		return h.ReadyPort()
 	}
 	if port := sshexec.SSHOption(ctx, a.Runner, h.Name, "port"); host.ValidPort(port) {
 		return port

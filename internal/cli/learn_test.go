@@ -104,6 +104,7 @@ func TestStatusJSONStaysCleanWhileLearning(t *testing.T) {
 
 func TestLearnMacsTriesAFailedHostOnlyOnce(t *testing.T) {
 	env := newTestEnv(t, "", "")
+	env.writeSSHConfig(t, "Host nas\n")
 	runner := neighRunner(map[string]string{"nas": "10.0.0.5"}, nil)
 	env.app.Runner = runner
 	hosts := []host.Host{{Name: "nas"}}
@@ -132,4 +133,37 @@ func TestStatusJSONMarksWakeOnlyHosts(t *testing.T) {
 	if got["nas"] != false || got["pc"] != true {
 		t.Fatalf("wake_only = %v, want nas=false pc=true", got)
 	}
+}
+
+func TestNoMacHintOffersStatusAndEdit(t *testing.T) {
+	env := newTestEnv(t, "", "")
+	env.writeSSHConfig(t, "Host nas\n")
+	_ = env.run("nas")
+	mustContain(t, env.errb.String(), "wake status nas", "wake edit nas --mac")
+}
+
+func TestStatusDoesNotLearnForUnknownGroupMember(t *testing.T) {
+	env := newTestEnv(t, "", "g ghost\n")
+	env.app.Runner = neighRunner(map[string]string{"ghost": "10.0.0.7"}, map[string]string{"10.0.0.7": "aa:bb:cc:dd:ee:07"})
+	env.app.Prober = fakeProber{pings: map[string]bool{"10.0.0.7": true}}
+	_ = env.run("status", "g")
+	mustNotContain(t, env.hostsText(t), "ghost")
+}
+
+func TestStatusLearnsRelayHostEvenWhenLocalPingFails(t *testing.T) {
+	env := newTestEnv(t, "Host nas\n    Via        pi\n", "")
+	env.writeSSHConfig(t, "Host nas pi\n")
+	env.app.Runner = relayNeighRunner(map[string]string{"nas": "192.168.1.50", "pi": "192.168.1.2"}, map[string]string{"192.168.1.50": "aa:bb:cc:dd:ee:50"})
+	_ = env.run("status")
+	mustContain(t, env.hostsText(t), "aa:bb:cc:dd:ee:50")
+}
+
+func TestStatusDoesNotSaveAMacOwnedByAnotherHost(t *testing.T) {
+	env := newTestEnv(t, "Host gw\n    Mac        aa:bb:cc:dd:ee:01\n", "")
+	env.writeSSHConfig(t, "Host gw vm\n")
+	env.app.Runner = neighRunner(map[string]string{"gw": "10.0.0.1", "vm": "10.0.0.1"}, map[string]string{"10.0.0.1": "aa:bb:cc:dd:ee:01"})
+	env.app.Prober = fakeProber{pings: map[string]bool{"10.0.0.1": true}}
+	_ = env.run("status")
+	mustNotContain(t, env.hostsText(t), "Host vm")
+	mustContain(t, env.errb.String(), "vm", "already", "gw")
 }
