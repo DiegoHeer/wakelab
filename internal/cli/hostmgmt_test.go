@@ -193,24 +193,6 @@ func TestRmUnknown(t *testing.T) {
 	}
 }
 
-func TestImportSSH(t *testing.T) {
-	env := newTestEnv(t, envHosts, envGroups)
-	env.writeSSHConfig(t, "Host server newbox star*\nHost offline\n")
-	env.app.Runner = neighRunner(
-		map[string]string{"newbox": "192.168.1.60", "offline": "192.168.1.61", "server": "192.168.1.10"},
-		map[string]string{"192.168.1.60": "aa:bb:cc:dd:ee:22"},
-	)
-	if err := env.run("import-ssh"); err != nil {
-		t.Fatalf("import-ssh: %v", err)
-	}
-	mustContain(t, env.hostsText(t), "Host newbox", "aa:bb:cc:dd:ee:22")
-	out := env.out.String()
-	mustContain(t, out, "= server (already listed)", "+ newbox -> aa:bb:cc:dd:ee:22", "- offline (offline / no MAC)", "Done: 1 added, 1 skipped.")
-	if strings.Contains(env.hostsText(t), "star") {
-		t.Error("wildcard host must be skipped")
-	}
-}
-
 func TestGroupAdd(t *testing.T) {
 	env := newTestEnv(t, envHosts, "")
 	if err := env.run("group", "add", "mini", "--devices", "server", "pi"); err != nil {

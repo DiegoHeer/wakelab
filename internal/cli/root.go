@@ -66,7 +66,6 @@ sends the packet locally. The relay only needs to be an SSH host — an entry in
 	root.AddCommand(newAddCmd(a))
 	root.AddCommand(newEditCmd(a))
 	root.AddCommand(newRmCmd(a))
-	root.AddCommand(newImportSSHCmd(a))
 	root.AddCommand(newGroupCmd(a))
 	root.AddCommand(newGroupsCmd(a))
 	root.AddCommand(newPoweroffCmd(a))

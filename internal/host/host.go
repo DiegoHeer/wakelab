@@ -42,7 +42,7 @@ type Group struct {
 }
 
 var reserved = map[string]bool{
-	"ls": true, "status": true, "add": true, "rm": true, "import-ssh": true,
+	"ls": true, "status": true, "add": true, "rm": true,
 	"poweroff": true, "restart": true, "suspend": true, "group": true,
 	"groups": true, "edit": true, "doctor": true, "schedule": true,
 	"install-wol": true, "scan": true, "all": true, "help": true,
