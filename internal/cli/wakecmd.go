@@ -95,17 +95,18 @@ func (a *App) runWake(ctx context.Context, target string, opts wakeOptions) erro
 		}
 		woken = append(woken, h)
 	}
-	if err := a.reportSkipped(target, skipped); err != nil && !opts.wait {
-		return err
-	}
+	skipErr := a.reportSkipped(target, skipped)
 	if !opts.wait {
-		return nil
+		return skipErr
 	}
 	if len(woken) == 0 {
 		fmt.Fprintf(a.Out, "%sNothing was woken, nothing to wait for.%s\n", a.color(ansiRed), a.color(ansiReset))
 		return errSilent
 	}
-	return a.waitForHosts(ctx, woken, opts.port, opts.timeout)
+	if err := a.waitForHosts(ctx, woken, opts.port, opts.timeout); err != nil {
+		return err
+	}
+	return skipErr
 }
 
 // waitForHosts polls every 2s until every host is online or timeout passes.
@@ -152,7 +153,7 @@ func (a *App) reportSkipped(target string, skipped []string) error {
 		return nil
 	}
 	for _, name := range skipped {
-		fmt.Fprintf(a.Err, "%s: no MAC yet — run 'wake status %s' while it is on\n", name, name)
+		fmt.Fprintf(a.Err, "%s: no MAC yet — run 'wake status %s' while it is on, or set it with 'wake edit %s --mac <MAC>'\n", name, name, name)
 	}
 	return errSilent
 }

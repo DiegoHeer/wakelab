@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func write(t *testing.T, path, text string) {
@@ -86,5 +87,21 @@ func TestHostsSurvivesSelfIncludeAndMissingFiles(t *testing.T) {
 func TestHostsMissingFileIsNil(t *testing.T) {
 	if got := Hosts(filepath.Join(t.TempDir(), "none")); got != nil {
 		t.Fatalf("Hosts = %v, want nil", got)
+	}
+}
+
+func TestHostsReadsEachFileOnceEvenWithRepeatedSelfIncludes(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "config")
+	write(t, cfg, "Host top\nInclude config\nInclude config\nInclude "+cfg+"\n")
+	done := make(chan []string, 1)
+	go func() { done <- Hosts(cfg) }()
+	select {
+	case got := <-done:
+		if !reflect.DeepEqual(got, []string{"top"}) {
+			t.Fatalf("Hosts = %v, want [top]", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Hosts hangs on repeated self-includes")
 	}
 }

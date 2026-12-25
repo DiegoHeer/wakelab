@@ -49,3 +49,17 @@ func TestLsShowsTheSSHPort(t *testing.T) {
 		}
 	}
 }
+
+func TestWakeOnlyHostIgnoresSSHWildcardPort(t *testing.T) {
+	env := newTestEnv(t, "Host pc\n    Mac        aa:bb:cc:dd:ee:01\n", "")
+	env.app.Runner = sshPortRunner("10.0.0.9", "2222")
+	if err := env.run("ls"); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range splitLines(env.out.String()) {
+		if len(l) > 3 && l[:3] == "pc " {
+			mustContain(t, l, " 22 ")
+			mustNotContain(t, l, "2222")
+		}
+	}
+}

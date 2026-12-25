@@ -142,3 +142,25 @@ func TestWakeAllSkipsNoMacHostsQuietly(t *testing.T) {
 	}
 	mustNotContain(t, env.out.String(), "skip")
 }
+
+func TestWakeGroupWithWaitStillFailsWhenAMemberHasNoMac(t *testing.T) {
+	env := newTestEnv(t, "Host pc\n    Mac        aa:bb:cc:dd:ee:01\n", "g nas pc\n")
+	env.writeSSHConfig(t, "Host nas pc\n")
+	env.app.Runner = sshGRunner(map[string]string{"pc": "10.0.0.2", "nas": "10.0.0.3"}, nil)
+	env.app.Prober = fakeProber{ports: map[string]bool{"10.0.0.2:22": true}}
+	if err := env.run("g", "--wait", "--timeout", "1"); err == nil {
+		t.Fatal("wake g --wait: want exit 1, a member was skipped")
+	}
+	mustContain(t, env.out.String(), "All online.")
+}
+
+func TestPoweroffAllSkipsWakeOnlyHosts(t *testing.T) {
+	env := newTestEnv(t, "Host desktop\n    Mac        aa:bb:cc:dd:ee:01\n\nHost pc\n    Mac        aa:bb:cc:dd:ee:02\n", "")
+	env.writeSSHConfig(t, "Host desktop\n")
+	env.app.Runner = sshGRunner(map[string]string{"desktop": "10.0.0.2"}, map[string]string{"desktop": "root"})
+	if err := env.run("poweroff", "all", "-y"); err != nil {
+		t.Fatalf("poweroff all: %v", err)
+	}
+	mustContain(t, env.out.String(), "'desktop'")
+	mustNotContain(t, env.out.String(), "'pc'")
+}

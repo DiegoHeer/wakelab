@@ -33,12 +33,24 @@ func Load(path string) (string, error) {
 	return string(data), nil
 }
 
-// Save writes a config file atomically (temp file + rename), so a crash never
-// leaves the user's config truncated.
+// Save writes a config file atomically (a unique temp file + rename), so a
+// crash never leaves the user's config truncated and two writers never share
+// a temp file.
 func Save(path, text string) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(text), 0o644); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	defer func() { _ = os.Remove(tmp.Name()) }() // no-op after a successful rename
+	if _, err := tmp.WriteString(text); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
