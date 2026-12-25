@@ -60,13 +60,17 @@ Host testbox
     Broadcast  127.0.0.1
 EOF
 echo "grp testbox" > "$HOME/.wol_groups"
-printf 'Host testbox box2\n' > "$HOME/.ssh/config"
+printf 'Host testbox sshonly\n' > "$HOME/.ssh/config"
 
 # --- checks ------------------------------------------------------------
 "$WAKE" --version | grep -q "wake version" || fail "--version"
 "$WAKE" --help > /dev/null || fail "--help"
 
 "$WAKE" ls | grep -q "testbox" || fail "ls"
+"$WAKE" ls | grep "sshonly" | grep -q "no MAC yet" || fail "ls ssh-only host"
+"$WAKE" ignore sshonly > /dev/null || fail "ignore"
+if "$WAKE" ls | grep -q "sshonly"; then fail "ignore hides host"; fi
+"$WAKE" ignore --undo sshonly > /dev/null || fail "ignore --undo"
 "$WAKE" status --json | grep -q '"host":"testbox"' || fail "status --json"
 "$WAKE" status grp > /dev/null || fail "status <group>"
 

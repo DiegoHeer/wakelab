@@ -21,7 +21,7 @@ func newEditCmd(a *App) *cobra.Command {
 		Short: "change a host (--name, --mac, --broadcast, --port, --via)",
 		Long: `wake edit — change an existing host
 
-  wake edit <host> --name <new>       rename the host
+  wake edit <host> --name <new>       rename a wake-only host (SSH hosts: rename in ~/.ssh/config)
   wake edit <host> --mac <MAC>        change its MAC
   wake edit <host> --broadcast <IP>   change its wake broadcast address
   wake edit <host> --port <N>         change its readiness port
@@ -34,7 +34,7 @@ Renaming also updates the host inside any groups.`,
 		ValidArgsFunction: a.completeHosts,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
-			hostsText, hosts, err := a.loadHosts()
+			hostsText, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}
@@ -53,6 +53,9 @@ Renaming also updates the host inside any groups.`,
 
 			final := cur
 			if newName != "" && newName != name {
+				if !cur.WakeOnly {
+					return fmt.Errorf("'%s' comes from ~/.ssh/config; rename it there", name)
+				}
 				if err := checkNewName(a, newName, hosts, groups); err != nil {
 					return err
 				}

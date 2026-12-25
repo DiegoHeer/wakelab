@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/DiegoHeer/wakelab/internal/config"
 	"github.com/DiegoHeer/wakelab/internal/host"
 	"github.com/spf13/cobra"
 )
@@ -42,10 +43,11 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 				problems++
 			}
 
-			_, hosts, err := a.loadHosts()
+			hostsText, targets, err := a.loadTargets()
 			if err != nil {
 				return err
 			}
+			blocks := config.ParseHosts(hostsText)
 			groupsText, groups, err := a.loadGroups()
 			if err != nil {
 				return err
@@ -54,7 +56,7 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 			ok("Wake-on-LAN is native (no wakeonlan needed on this machine)")
 
 			seen := map[string]int{}
-			for _, h := range hosts {
+			for _, h := range blocks {
 				seen[h.Name]++
 			}
 			var dups []string
@@ -71,8 +73,8 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 			}
 
 			badValues := false
-			for _, h := range hosts {
-				if host.NormalizeMac(h.Mac) == "" {
+			for _, h := range blocks {
+				if h.Mac != "" && host.NormalizeMac(h.Mac) == "" {
 					errf("invalid or missing MAC for '%s': %s", h.Name, h.Mac)
 					badValues = true
 				}
@@ -89,7 +91,7 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 				ok("all MAC/broadcast/port values look valid")
 			}
 
-			for _, h := range hosts {
+			for _, h := range blocks {
 				if !a.inSSHConfig(h.Name) {
 					warn("'%s' is not in ~/.ssh/config (status/poweroff/restart won't work)", h.Name)
 				}
@@ -99,11 +101,11 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 			}
 
 			for _, g := range groups {
-				if hostExists(hosts, g.Name) {
+				if hostExists(targets, g.Name) {
 					errf("group '%s' clashes with a host of the same name", g.Name)
 				}
 				for _, m := range g.Members {
-					if !hostExists(hosts, m) {
+					if !hostExists(targets, m) {
 						errf("group '%s' has unknown member '%s'", g.Name, m)
 					}
 				}
@@ -115,7 +117,7 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 			// Probe each unique relay over SSH: reachable? has a WOL sender?
 			relaySet := map[string]bool{}
 			var relays []string
-			for _, h := range hosts {
+			for _, h := range blocks {
 				if h.Via != "" && !relaySet[h.Via] {
 					relaySet[h.Via] = true
 					relays = append(relays, h.Via)

@@ -45,7 +45,6 @@ wake status desktop --json    # machine-readable status
 wake ls                       # quick host list
 wake add nas --ip 192.168.1.50
 wake edit nas --via proxmox
-wake import-ssh               # import online hosts from ~/.ssh/config
 wake group add minirack --devices cluster1 cluster2 cluster3
 wake poweroff desktop         # over SSH (asks first; -y skips)
 wake suspend desktop          # sleep it — wake it again with 'wake desktop'

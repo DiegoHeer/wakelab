@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/DiegoHeer/wakelab/internal/host"
 	"github.com/DiegoHeer/wakelab/internal/sshexec"
 	"github.com/spf13/cobra"
 )
@@ -28,7 +29,7 @@ unless you pass -y. Uses sudo automatically when your SSH user is not root.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			target := args[0]
-			_, hosts, err := a.loadHosts()
+			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}
@@ -39,6 +40,9 @@ unless you pass -y. Uses sudo automatically when your SSH user is not root.`,
 			names, ok := resolveNames(target, hosts, groups)
 			if !ok {
 				return fmt.Errorf("unknown host or group '%s'", target)
+			}
+			if target == "all" {
+				names = a.wakeableOverSSH(names, hosts)
 			}
 			if len(names) == 0 {
 				return fmt.Errorf("target '%s' has no hosts", target)
@@ -91,4 +95,17 @@ func newRestartCmd(a *App) *cobra.Command {
 func newSuspendCmd(a *App) *cobra.Command {
 	return newPowerCmd(a, "suspend", "systemctl suspend", "Suspend",
 		"\nRuns 'systemctl suspend' on each host. Wake it again later with 'wake <target>'.\n")
+}
+
+// wakeableOverSSH keeps the hosts that have a MAC and an SSH entry: for
+// 'all', power commands act only on machines set up for waking (not relays or
+// cloud servers), and skip wake-only machines they cannot reach.
+func (a *App) wakeableOverSSH(names []string, hosts []host.Host) []string {
+	var out []string
+	for _, n := range names {
+		if h := findHost(hosts, n); h.Mac != "" && !h.WakeOnly {
+			out = append(out, n)
+		}
+	}
+	return out
 }

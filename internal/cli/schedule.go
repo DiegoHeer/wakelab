@@ -75,7 +75,7 @@ func newScheduleAddCmd(a *App) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			target, when := args[0], args[1]
-			_, hosts, err := a.loadHosts()
+			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

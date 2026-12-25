@@ -75,7 +75,7 @@ func newGroupAddCmd(a *App) *cobra.Command {
 				return fmt.Errorf("usage: wake group add <name> --devices <host...>")
 			}
 			name := args[0]
-			_, hosts, err := a.loadHosts()
+			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}
@@ -137,7 +137,7 @@ func newGroupEditCmd(a *App) *cobra.Command {
 				return fmt.Errorf("usage: wake group edit <name> [--add <host...>] [--rm <host...>] [--name <new>]")
 			}
 			name := args[0]
-			_, hosts, err := a.loadHosts()
+			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

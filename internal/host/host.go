@@ -15,6 +15,8 @@ type Host struct {
 	Broadcast string // empty = default 255.255.255.255
 	Port      string // empty = default 22 (readiness port)
 	Via       string // empty = send the wake locally
+	Ignored   bool   // "Ignore yes": hidden from lists and 'all'
+	WakeOnly  bool   // set when merging: not a host in ~/.ssh/config
 }
 
 // BroadcastAddr returns the wake broadcast address, defaulted.
@@ -40,7 +42,7 @@ type Group struct {
 }
 
 var reserved = map[string]bool{
-	"ls": true, "status": true, "add": true, "rm": true, "import-ssh": true,
+	"ls": true, "status": true, "add": true, "rm": true, "ignore": true,
 	"poweroff": true, "restart": true, "suspend": true, "group": true,
 	"groups": true, "edit": true, "doctor": true, "schedule": true,
 	"install-wol": true, "scan": true, "all": true, "help": true,
