@@ -65,7 +65,7 @@ wake status desktop --json    # machine-readable status
 wake ls                       # quick host list
 wake edit nas --mac aa:bb:cc:dd:ee:ff
 wake edit nas --via proxmox
-wake ignore github.com        # hide it; 'wake ignore --undo' shows it again
+wake ignore github.com        # hide it; 'wake ignore --undo github.com' shows it again
 wake add pc --ip 192.168.1.50 # a wake-only machine (not in ~/.ssh/config)
 wake group add minirack --devices cluster1 cluster2 cluster3
 wake poweroff desktop         # over SSH (asks first; -y skips)
