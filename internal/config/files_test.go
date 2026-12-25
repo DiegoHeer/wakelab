@@ -3,6 +3,8 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 )
 
@@ -38,5 +40,28 @@ func TestDefaultPaths(t *testing.T) {
 	}
 	if p := GroupsPath(); p != "/home/test/.wol_groups" {
 		t.Errorf("GroupsPath = %q", p)
+	}
+}
+
+func TestSaveConcurrentWritesAllSucceed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hosts")
+	var wg sync.WaitGroup
+	errs := make(chan error, 40)
+	for i := 0; i < 40; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			errs <- Save(path, strings.Repeat("x", i))
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("Save: %v", err)
+		}
+	}
+	if matches, _ := filepath.Glob(path + "*.tmp"); len(matches) != 0 {
+		t.Fatalf("temp files left: %v", matches)
 	}
 }

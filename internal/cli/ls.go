@@ -16,7 +16,7 @@ func newLsCmd(a *App) *cobra.Command {
 Hosts come from ~/.ssh/config (SOURCE ssh) plus wake-only machines in
 ~/.wol_hosts (SOURCE wake-only). Ignored hosts are not listed.`,
 		Args: cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
@@ -27,7 +27,7 @@ Hosts come from ~/.ssh/config (SOURCE ssh) plus wake-only machines in
 				a.color(ansiBold), nameW, "HOST", "MAC", "PORT", "BROADCAST", "VIA", "SOURCE", a.color(ansiReset))
 			for _, h := range shown {
 				fmt.Fprintf(a.Out, "%-*s %-18s %-6s %-17s %-9s %s\n",
-					nameW, h.Name, a.macCell(h), h.ReadyPort(), h.BroadcastAddr(), dashIfEmpty(h.Via), source(h))
+					nameW, h.Name, a.macCell(h), a.readyPort(cmd.Context(), h), h.BroadcastAddr(), dashIfEmpty(h.Via), source(h))
 			}
 			return nil
 		},

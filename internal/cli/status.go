@@ -79,6 +79,7 @@ func newStatusCmd(a *App) *cobra.Command {
 			// A single explicit host prints one line with a status exit code.
 			if target != "" && target != "all" && !isGroup(groups, target) {
 				st := a.statusOf(ctx, list[0], checkPort, false)
+				a.learnMacs(ctx, list[:1], []string{st})
 				fmt.Fprintf(a.Out, "%s is %s\n", target, a.paint(st))
 				if st != "online" {
 					return errSilent
@@ -107,13 +108,14 @@ func isGroup(groups []host.Group, name string) bool {
 
 func (a *App) statusTable(ctx context.Context, hosts []host.Host, checkPort string) {
 	statuses := a.checkHosts(ctx, hosts, checkPort, false)
+	a.learnMacs(ctx, hosts, statuses)
 	fmt.Fprintf(a.Out, "%s%-10s %-15s %s%s\n", a.color(ansiBold), "HOST", "IP", "STATUS", a.color(ansiReset))
 	for i, h := range hosts {
 		fmt.Fprintf(a.Out, "%-10s %-15s %s\n", h.Name, a.hostIP(ctx, h.Name), a.paint(statuses[i]))
 	}
 }
 
-// statusRow matches the Bash tool's JSON schema, key for key.
+// statusRow is the --json schema. Fields are only ever added, never removed.
 type statusRow struct {
 	Host      string `json:"host"`
 	Mac       string `json:"mac"`
@@ -123,20 +125,23 @@ type statusRow struct {
 	Via       string `json:"via"`
 	Status    string `json:"status"`
 	SSH       bool   `json:"ssh"`
+	WakeOnly  bool   `json:"wake_only"`
 }
 
 func (a *App) statusJSON(ctx context.Context, hosts []host.Host, checkPort string) error {
 	statuses := a.checkHosts(ctx, hosts, checkPort, false)
+	a.learnMacs(ctx, hosts, statuses)
 	rows := make([]statusRow, len(hosts))
 	for i, h := range hosts {
-		var port any = h.ReadyPort()
-		if n, err := strconv.Atoi(h.ReadyPort()); err == nil {
+		ready := a.readyPort(ctx, h)
+		var port any = ready
+		if n, err := strconv.Atoi(ready); err == nil {
 			port = n
 		}
 		rows[i] = statusRow{
 			Host: h.Name, Mac: h.Mac, IP: a.hostIP(ctx, h.Name),
 			Broadcast: h.BroadcastAddr(), Port: port, Via: h.Via,
-			Status: statuses[i], SSH: a.inSSHConfig(h.Name),
+			Status: statuses[i], SSH: a.inSSHConfig(h.Name), WakeOnly: h.WakeOnly,
 		}
 	}
 	data, err := json.Marshal(rows)

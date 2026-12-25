@@ -153,7 +153,7 @@ func (a *App) reportSkipped(target string, skipped []string) error {
 		return nil
 	}
 	for _, name := range skipped {
-		fmt.Fprintf(a.Err, "%s: no MAC yet — set it with 'wake edit %s --mac <MAC>'\n", name, name)
+		fmt.Fprintf(a.Err, "%s: no MAC yet — run 'wake status %s' while it is on, or set it with 'wake edit %s --mac <MAC>'\n", name, name, name)
 	}
 	return errSilent
 }

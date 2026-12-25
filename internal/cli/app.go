@@ -36,7 +36,10 @@ type App struct {
 	LookPath   func(string) (string, error)
 	Executable func() (string, error)
 	ReverseDNS func(ip string) string
+	LookupIP   func(name string) string // DNS name -> IPv4; an IP passes through
 	Getenv     func(key string) string
+
+	macTried map[string]bool // hosts whose MAC lookup already ran
 }
 
 // NewApp wires the real world.
@@ -65,6 +68,7 @@ func NewApp() *App {
 		LookPath:   exec.LookPath,
 		Executable: os.Executable,
 		ReverseDNS: reverseDNS,
+		LookupIP:   lookupIP,
 		Getenv:     os.Getenv,
 	}
 }
@@ -83,6 +87,26 @@ func reverseDNS(ip string) string {
 		name = name[:i]
 	}
 	return name
+}
+
+// lookupIP resolves a host name to its first IPv4 address ("" when it cannot),
+// bounded to ~1s. An IP is returned unchanged.
+func lookupIP(name string) string {
+	if net.ParseIP(name) != nil {
+		return name
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	addrs, err := net.DefaultResolver.LookupHost(ctx, name)
+	if err != nil {
+		return ""
+	}
+	for _, addr := range addrs {
+		if ip := net.ParseIP(addr); ip != nil && ip.To4() != nil {
+			return addr
+		}
+	}
+	return ""
 }
 
 // loadTargets returns the ~/.wol_hosts text and every target: the SSH
@@ -118,6 +142,19 @@ func findHost(hosts []host.Host, name string) host.Host {
 // hostIP resolves a host's IP through `ssh -G` ("" when unresolvable).
 func (a *App) hostIP(ctx context.Context, name string) string {
 	return sshexec.SSHOption(ctx, a.Runner, name, "hostname")
+}
+
+// readyPort is the TCP port that means "up": the Port in ~/.wol_hosts, else
+// the SSH port from ~/.ssh/config (SSH hosts only, so a 'Host *' Port does
+// not leak onto wake-only machines), else 22.
+func (a *App) readyPort(ctx context.Context, h host.Host) string {
+	if h.Port != "" || h.WakeOnly {
+		return h.ReadyPort()
+	}
+	if port := sshexec.SSHOption(ctx, a.Runner, h.Name, "port"); host.ValidPort(port) {
+		return port
+	}
+	return h.ReadyPort()
 }
 
 // ANSI colors, empty when stdout is not a terminal (parity with the Bash tool).
@@ -161,7 +198,7 @@ func (a *App) statusOf(ctx context.Context, h host.Host, checkPort string, useHo
 	if checkPort != "" {
 		port = checkPort
 	} else if useHostPort {
-		port = h.ReadyPort()
+		port = a.readyPort(ctx, h)
 	}
 	up := false
 	if port != "" {
