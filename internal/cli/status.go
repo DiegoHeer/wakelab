@@ -115,7 +115,7 @@ func (a *App) statusTable(ctx context.Context, hosts []host.Host, checkPort stri
 	}
 }
 
-// statusRow matches the Bash tool's JSON schema, key for key.
+// statusRow is the --json schema. Fields are only ever added, never removed.
 type statusRow struct {
 	Host      string `json:"host"`
 	Mac       string `json:"mac"`
@@ -125,6 +125,7 @@ type statusRow struct {
 	Via       string `json:"via"`
 	Status    string `json:"status"`
 	SSH       bool   `json:"ssh"`
+	WakeOnly  bool   `json:"wake_only"`
 }
 
 func (a *App) statusJSON(ctx context.Context, hosts []host.Host, checkPort string) error {
@@ -140,7 +141,7 @@ func (a *App) statusJSON(ctx context.Context, hosts []host.Host, checkPort strin
 		rows[i] = statusRow{
 			Host: h.Name, Mac: h.Mac, IP: a.hostIP(ctx, h.Name),
 			Broadcast: h.BroadcastAddr(), Port: port, Via: h.Via,
-			Status: statuses[i], SSH: a.inSSHConfig(h.Name),
+			Status: statuses[i], SSH: a.inSSHConfig(h.Name), WakeOnly: h.WakeOnly,
 		}
 	}
 	data, err := json.Marshal(rows)

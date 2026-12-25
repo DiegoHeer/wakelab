@@ -114,3 +114,22 @@ func TestLearnMacsTriesAFailedHostOnlyOnce(t *testing.T) {
 		t.Fatalf("ip neigh calls = %d, want 1", n)
 	}
 }
+
+func TestStatusJSONMarksWakeOnlyHosts(t *testing.T) {
+	env := newTestEnv(t, "Host pc\n    Mac        aa:bb:cc:dd:ee:01\n", "")
+	env.writeSSHConfig(t, "Host nas\n")
+	if err := env.run("status", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(env.out.Bytes(), &rows); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]any{}
+	for _, r := range rows {
+		got[r["host"].(string)] = r["wake_only"]
+	}
+	if got["nas"] != false || got["pc"] != true {
+		t.Fatalf("wake_only = %v, want nas=false pc=true", got)
+	}
+}
