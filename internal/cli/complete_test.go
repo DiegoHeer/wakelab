@@ -94,3 +94,13 @@ func TestCompleteViaFlagOffersSSHConfigHosts(t *testing.T) {
 	mustContain(t, out, "proxmox", "relaybox", "server")
 	mustNotContain(t, out, "wild*", "lab")
 }
+
+func TestCompleteOffersSSHHostsButNotIgnored(t *testing.T) {
+	env := newTestEnv(t, "Host github.com\n    Ignore yes\n", "")
+	env.writeSSHConfig(t, "Host nas github.com\n")
+	if err := env.run("__complete", "status", ""); err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, env.out.String(), "nas")
+	mustNotContain(t, env.out.String(), "github.com")
+}

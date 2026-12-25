@@ -9,14 +9,14 @@ import (
 // network) and swallow every error: a broken config must degrade to "no
 // suggestions", not break the user's shell.
 
-// hostNames returns every host name in ~/.wol_hosts (nil on error).
+// hostNames returns every target name that is not ignored (nil on error).
 func (a *App) hostNames() []string {
-	text, err := config.Load(a.HostsPath)
+	_, hosts, err := a.loadTargets()
 	if err != nil {
 		return nil
 	}
 	var names []string
-	for _, h := range config.ParseHosts(text) {
+	for _, h := range visible(hosts) {
 		names = append(names, h.Name)
 	}
 	return names
