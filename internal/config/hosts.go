@@ -51,6 +51,8 @@ func ParseHosts(text string) []host.Host {
 			if h.Via == "" {
 				h.Via = fields[1]
 			}
+		case "ignore":
+			h.Ignored = strings.EqualFold(fields[1], "yes")
 		}
 	}
 	return hosts
@@ -74,7 +76,9 @@ func AppendHost(text string, h host.Host) string {
 		b.WriteString("\n")
 	}
 	fmt.Fprintf(&b, "Host %s\n", h.Name)
-	fmt.Fprintf(&b, "    %-11s%s\n", "Mac", h.Mac)
+	if h.Mac != "" {
+		fmt.Fprintf(&b, "    %-11s%s\n", "Mac", h.Mac)
+	}
 	if h.Broadcast != "" {
 		fmt.Fprintf(&b, "    %-11s%s\n", "Broadcast", h.Broadcast)
 	}
@@ -83,6 +87,9 @@ func AppendHost(text string, h host.Host) string {
 	}
 	if h.Via != "" {
 		fmt.Fprintf(&b, "    %-11s%s\n", "Via", h.Via)
+	}
+	if h.Ignored {
+		fmt.Fprintf(&b, "    %-11s%s\n", "Ignore", "yes")
 	}
 	b.WriteString("\n")
 	return b.String()

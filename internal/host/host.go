@@ -15,6 +15,8 @@ type Host struct {
 	Broadcast string // empty = default 255.255.255.255
 	Port      string // empty = default 22 (readiness port)
 	Via       string // empty = send the wake locally
+	Ignored   bool   // "Ignore yes": hidden from lists and 'all'
+	WakeOnly  bool   // set when merging: not a host in ~/.ssh/config
 }
 
 // BroadcastAddr returns the wake broadcast address, defaulted.
