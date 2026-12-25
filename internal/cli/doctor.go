@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,8 +23,9 @@ func newDoctorCmd(a *App) *cobra.Command {
 		Short: "check the config for problems",
 		Long: `wake doctor — check the config for problems
 
-Checks: duplicate names, invalid MACs/broadcast/port, hosts missing from
-~/.ssh/config, group members that aren't known hosts, and name clashes.
+Checks: duplicate names, invalid MACs/broadcast/port, leftover blocks with no
+MAC that name no SSH host (an SSH rename?), SSH hosts named like a wake
+command, group members that aren't known hosts, and name clashes.
 Also SSHes each relay (Via) to check it is reachable and has a WOL sender
 (wake, wakeonlan, or python3 — this step does network I/O and may wait a
 few seconds if a relay is down). Exits non-zero if it finds an error.`,
@@ -91,12 +93,23 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 				ok("all MAC/broadcast/port values look valid")
 			}
 
+			sshHosts := a.sshConfigHosts()
 			for _, h := range blocks {
-				if !a.inSSHConfig(h.Name) {
-					warn("'%s' is not in ~/.ssh/config (status/poweroff/restart won't work)", h.Name)
+				if h.Mac == "" && !slices.Contains(sshHosts, h.Name) {
+					warn("'%s' has no MAC and is not in ~/.ssh/config — renamed? 'wake rm %s', then set the data on the new name", h.Name, h.Name)
 				}
-				if h.Via != "" && !a.inSSHConfig(h.Via) {
+				if h.Via != "" && !slices.Contains(sshHosts, h.Via) {
 					warn("'%s' relays via '%s', which is not in ~/.ssh/config (can't SSH to it)", h.Name, h.Via)
+				}
+			}
+
+			if names := wakeOnlyNames(targets); len(names) > 0 {
+				fmt.Fprintf(a.Out, "info wake-only hosts (not in ~/.ssh/config): %s — renamed one in ~/.ssh/config? 'wake rm <old>', then 'wake edit <new> --mac <MAC>'\n", strings.Join(names, " "))
+			}
+
+			for _, n := range sshHosts {
+				if host.Reserved(n) {
+					warn("'%s' in ~/.ssh/config is a wake command word; wake can't target it by name", n)
 				}
 			}
 
@@ -145,4 +158,14 @@ few seconds if a relay is down). Exits non-zero if it finds an error.`,
 			return nil
 		},
 	}
+}
+
+func wakeOnlyNames(hosts []host.Host) []string {
+	var names []string
+	for _, h := range hosts {
+		if h.WakeOnly && h.Mac != "" {
+			names = append(names, h.Name)
+		}
+	}
+	return names
 }

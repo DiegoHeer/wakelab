@@ -30,7 +30,7 @@ and machines without SSH; groups live in ~/.wol_groups.
 Remote wake: a Wake-on-LAN packet only travels on the local network. To wake a
 machine from outside your home, keep one always-on device on its LAN (a Pi, NAS,
 or router) as a relay and reach it over Tailscale, a VPN tunnel, or plain SSH.
-Point a host at it with 'wake add --via <relay>' (or the --via flag); the relay
+Point a host at it with 'wake edit <host> --via <relay>' (or the --via flag); the relay
 sends the packet locally. The relay only needs to be an SSH host — an entry in
 ~/.ssh/config is enough, it need not be in ~/.wol_hosts.`,
 		Example: `  wake server                 wake one host
