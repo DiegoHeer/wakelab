@@ -113,7 +113,7 @@ MAC in advance.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			name := args[0]
-			hostsText, hosts, err := a.loadHosts()
+			hostsText, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

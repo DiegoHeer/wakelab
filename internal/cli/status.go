@@ -37,7 +37,7 @@ func newStatusCmd(a *App) *cobra.Command {
 				return fmt.Errorf("--port needs a number")
 			}
 			ctx := cmd.Context()
-			_, hosts, err := a.loadHosts()
+			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

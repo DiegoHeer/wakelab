@@ -13,7 +13,7 @@ func newLsCmd(a *App) *cobra.Command {
 		Long:  "wake ls — quick list of hosts (name, MAC, and whether it's in ~/.ssh/config)",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			_, hosts, err := a.loadHosts()
+			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

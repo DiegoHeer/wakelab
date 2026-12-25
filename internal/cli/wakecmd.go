@@ -48,7 +48,7 @@ func (a *App) runWake(ctx context.Context, target string, opts wakeOptions) erro
 		return fmt.Errorf("--broadcast only applies to a raw MAC target")
 	}
 
-	_, hosts, err := a.loadHosts()
+	_, hosts, err := a.loadTargets()
 	if err != nil {
 		return err
 	}

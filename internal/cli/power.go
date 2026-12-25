@@ -28,7 +28,7 @@ unless you pass -y. Uses sudo automatically when your SSH user is not root.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			target := args[0]
-			_, hosts, err := a.loadHosts()
+			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

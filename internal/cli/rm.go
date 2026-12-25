@@ -16,7 +16,7 @@ func newRmCmd(a *App) *cobra.Command {
 		ValidArgsFunction: a.completeHosts,
 		RunE: func(_ *cobra.Command, args []string) error {
 			name := args[0]
-			hostsText, hosts, err := a.loadHosts()
+			hostsText, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

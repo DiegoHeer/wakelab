@@ -34,7 +34,7 @@ Renaming also updates the host inside any groups.`,
 		ValidArgsFunction: a.completeHosts,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
-			hostsText, hosts, err := a.loadHosts()
+			hostsText, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

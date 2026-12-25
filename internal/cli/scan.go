@@ -93,7 +93,7 @@ already in ~/.wol_hosts. It only lists — add a new one yourself with:
 					}
 				}
 			}
-			_, hosts, err := a.loadHosts()
+			_, hosts, err := a.loadTargets()
 			if err != nil {
 				return err
 			}

@@ -14,6 +14,7 @@ import (
 	"github.com/DiegoHeer/wakelab/internal/config"
 	"github.com/DiegoHeer/wakelab/internal/host"
 	"github.com/DiegoHeer/wakelab/internal/readiness"
+	"github.com/DiegoHeer/wakelab/internal/sshconfig"
 	"github.com/DiegoHeer/wakelab/internal/sshexec"
 	"github.com/DiegoHeer/wakelab/internal/wol"
 )
@@ -84,13 +85,14 @@ func reverseDNS(ip string) string {
 	return name
 }
 
-// loadHosts returns the hosts file text and its parsed hosts.
-func (a *App) loadHosts() (string, []host.Host, error) {
+// loadTargets returns the ~/.wol_hosts text and every target: the SSH
+// config's hosts joined with the wake data and wake-only hosts of that file.
+func (a *App) loadTargets() (string, []host.Host, error) {
 	text, err := config.Load(a.HostsPath)
 	if err != nil {
 		return "", nil, err
 	}
-	return text, config.ParseHosts(text), nil
+	return text, config.Merge(sshconfig.Hosts(a.SSHConfigPath), config.ParseHosts(text)), nil
 }
 
 // loadGroups returns the groups file text and its parsed groups.
