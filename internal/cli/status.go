@@ -79,6 +79,7 @@ func newStatusCmd(a *App) *cobra.Command {
 			// A single explicit host prints one line with a status exit code.
 			if target != "" && target != "all" && !isGroup(groups, target) {
 				st := a.statusOf(ctx, list[0], checkPort, false)
+				a.learnMacs(ctx, list[:1], []string{st})
 				fmt.Fprintf(a.Out, "%s is %s\n", target, a.paint(st))
 				if st != "online" {
 					return errSilent
@@ -107,6 +108,7 @@ func isGroup(groups []host.Group, name string) bool {
 
 func (a *App) statusTable(ctx context.Context, hosts []host.Host, checkPort string) {
 	statuses := a.checkHosts(ctx, hosts, checkPort, false)
+	a.learnMacs(ctx, hosts, statuses)
 	fmt.Fprintf(a.Out, "%s%-10s %-15s %s%s\n", a.color(ansiBold), "HOST", "IP", "STATUS", a.color(ansiReset))
 	for i, h := range hosts {
 		fmt.Fprintf(a.Out, "%-10s %-15s %s\n", h.Name, a.hostIP(ctx, h.Name), a.paint(statuses[i]))
@@ -127,6 +129,7 @@ type statusRow struct {
 
 func (a *App) statusJSON(ctx context.Context, hosts []host.Host, checkPort string) error {
 	statuses := a.checkHosts(ctx, hosts, checkPort, false)
+	a.learnMacs(ctx, hosts, statuses)
 	rows := make([]statusRow, len(hosts))
 	for i, h := range hosts {
 		var port any = h.ReadyPort()

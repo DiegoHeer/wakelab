@@ -36,7 +36,10 @@ type App struct {
 	LookPath   func(string) (string, error)
 	Executable func() (string, error)
 	ReverseDNS func(ip string) string
+	LookupIP   func(name string) string // DNS name -> IPv4; an IP passes through
 	Getenv     func(key string) string
+
+	macTried map[string]bool // hosts whose MAC lookup already ran
 }
 
 // NewApp wires the real world.
@@ -65,6 +68,7 @@ func NewApp() *App {
 		LookPath:   exec.LookPath,
 		Executable: os.Executable,
 		ReverseDNS: reverseDNS,
+		LookupIP:   lookupIP,
 		Getenv:     os.Getenv,
 	}
 }
@@ -83,6 +87,26 @@ func reverseDNS(ip string) string {
 		name = name[:i]
 	}
 	return name
+}
+
+// lookupIP resolves a host name to its first IPv4 address ("" when it cannot),
+// bounded to ~1s. An IP is returned unchanged.
+func lookupIP(name string) string {
+	if net.ParseIP(name) != nil {
+		return name
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	addrs, err := net.DefaultResolver.LookupHost(ctx, name)
+	if err != nil {
+		return ""
+	}
+	for _, addr := range addrs {
+		if ip := net.ParseIP(addr); ip != nil && ip.To4() != nil {
+			return addr
+		}
+	}
+	return ""
 }
 
 // loadTargets returns the ~/.wol_hosts text and every target: the SSH
