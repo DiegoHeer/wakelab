@@ -59,7 +59,6 @@ Host b
 		"invalid or missing MAC for 'a'",
 		"invalid broadcast for 'b': 999.1.1.1",
 		"invalid port for 'b': x7",
-		"'b' is not in ~/.ssh/config",
 		"group 'g1' has unknown member 'ghost'",
 		"group 'b' clashes with a host of the same name",
 		"error(s)")
@@ -103,4 +102,30 @@ func TestDoctorRelayUnreachableIsWarning(t *testing.T) {
 	if !strings.Contains(out, "warning(s)") {
 		t.Errorf("summary missing warnings: %s", out)
 	}
+}
+
+func TestDoctorIsQuietAboutWakeOnlyHostWithMac(t *testing.T) {
+	env := newTestEnv(t, "Host pc\n    Mac        aa:bb:cc:dd:ee:01\n", "")
+	if err := env.run("doctor"); err != nil {
+		t.Fatalf("doctor: %v", err)
+	}
+	mustNotContain(t, env.out.String(), "'pc'")
+}
+
+func TestDoctorWarnsAboutLeftoverBlockWithoutMac(t *testing.T) {
+	env := newTestEnv(t, "Host old\n    Port       80\n", "")
+	env.writeSSHConfig(t, "Host new\n")
+	if err := env.run("doctor"); err != nil {
+		t.Fatalf("doctor: %v", err)
+	}
+	mustContain(t, env.out.String(), "'old' has no MAC and is not in ~/.ssh/config", "wake rm old")
+}
+
+func TestDoctorWarnsAboutSSHHostWithReservedName(t *testing.T) {
+	env := newTestEnv(t, "", "")
+	env.writeSSHConfig(t, "Host status nas\n")
+	if err := env.run("doctor"); err != nil {
+		t.Fatalf("doctor: %v", err)
+	}
+	mustContain(t, env.out.String(), "'status' in ~/.ssh/config is a wake command word")
 }
