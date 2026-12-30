@@ -140,3 +140,38 @@ func TestScheduleAddRejectsNewlineInCron(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestScheduleStopsWhenCrontabUnreadable(t *testing.T) {
+	const existing = "0 1 * * * backup\n"
+	for _, args := range [][]string{
+		{"schedule", "add", "server", "07:30"},
+		{"schedule", "list"},
+		{"schedule", "rm", "1"},
+	} {
+		env, runner := scheduleEnv(t, existing)
+		runner.respond = func(string, []string) (string, string, error) {
+			return "", "permission denied", errors.New("exit 1")
+		}
+		err := env.run(args...)
+		if err == nil || !strings.Contains(err.Error(), "permission denied") {
+			t.Errorf("%v: err = %v, want the crontab read error", args, err)
+		}
+		if runner.crontab != existing {
+			t.Errorf("%v: crontab changed to %q", args, runner.crontab)
+		}
+	}
+}
+
+func TestScheduleAddFirstEntryOnBusybox(t *testing.T) {
+	env, runner := scheduleEnv(t, "")
+	runner.respond = func(name string, _ []string) (string, string, error) {
+		if name == "crontab" {
+			return "", "crontab: can't open 'diego': No such file or directory", errors.New("exit 1")
+		}
+		return "", "", nil
+	}
+	if err := env.run("schedule", "add", "server", "07:30"); err != nil {
+		t.Fatalf("schedule add: %v", err)
+	}
+	mustContain(t, runner.crontab, "target=server")
+}

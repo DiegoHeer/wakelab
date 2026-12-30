@@ -27,12 +27,22 @@ Needs cron installed and running (Fedora: sudo dnf install cronie,
 then sudo systemctl enable --now crond). Only touches its own lines.`
 
 // currentCrontab returns the user's crontab ("" when there is none).
-func (a *App) currentCrontab(ctx context.Context) string {
-	stdout, _, err := a.Runner.Run(ctx, "crontab", "-l")
-	if err != nil {
-		return ""
+func (a *App) currentCrontab(ctx context.Context) (string, error) {
+	stdout, stderr, err := a.Runner.Run(ctx, "crontab", "-l")
+	if err == nil {
+		return stdout, nil
 	}
-	return stdout
+	if meansNoCrontab(stderr) {
+		return "", nil
+	}
+	return "", fmt.Errorf("crontab read failed: %w: %s", err, strings.TrimSpace(stderr))
+}
+
+// meansNoCrontab matches the wording because `crontab -l` exits 1 both for a
+// missing crontab and for a real failure. BusyBox reports the missing file.
+func meansNoCrontab(stderr string) bool {
+	return strings.Contains(stderr, "no crontab for") ||
+		(strings.Contains(stderr, "can't open") && strings.Contains(stderr, "No such file or directory"))
 }
 
 // writeCrontab replaces the user's crontab.
@@ -106,7 +116,10 @@ func newScheduleAddCmd(a *App) *cobra.Command {
 					return err
 				}
 			}
-			cur := a.currentCrontab(ctx)
+			cur, err := a.currentCrontab(ctx)
+			if err != nil {
+				return err
+			}
 			line := fmt.Sprintf("%s %s %s  %s target=%s", cron, wakeBin, target, schedTag, target)
 			if cur != "" && !strings.HasSuffix(cur, "\n") {
 				cur += "\n"
@@ -147,7 +160,11 @@ func newScheduleListCmd(a *App) *cobra.Command {
 		Long:    scheduleHelp,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			lines := schedLines(a.currentCrontab(cmd.Context()))
+			cur, err := a.currentCrontab(cmd.Context())
+			if err != nil {
+				return err
+			}
+			lines := schedLines(cur)
 			if len(lines) == 0 {
 				fmt.Fprintln(a.Out, "No scheduled wakes. Add one with: wake schedule add <target> <HH:MM>")
 				return nil
@@ -182,7 +199,10 @@ func newScheduleRmCmd(a *App) *cobra.Command {
 			if err != nil || id < 1 || strings.ContainsAny(args[0], "+-") {
 				return fmt.Errorf("usage: wake schedule rm <id> (see: wake schedule list)")
 			}
-			cur := a.currentCrontab(ctx)
+			cur, err := a.currentCrontab(ctx)
+			if err != nil {
+				return err
+			}
 			n := 0
 			removed := false
 			var kept []string

@@ -31,7 +31,7 @@ cat > "$HOME/bin/crontab" <<'EOF'
 #!/bin/sh
 CRON="$HOME/.fakecron"
 case "${1:-}" in
-    -l) [ -f "$CRON" ] || exit 1; cat "$CRON" ;;
+    -l) [ -f "$CRON" ] || { echo "no crontab for $(id -un)" >&2; exit 1; }; cat "$CRON" ;;
     -)  cat > "$CRON" ;;
     *)  exit 1 ;;
 esac
