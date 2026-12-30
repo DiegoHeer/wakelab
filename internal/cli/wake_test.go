@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -144,4 +145,41 @@ func TestWakeWaitNothingWoken(t *testing.T) {
 		t.Fatal("--wait with nothing woken must exit non-zero")
 	}
 	mustContain(t, env.out.String(), "Nothing was woken")
+}
+
+func TestWakeRelayFailureExitsNonZeroAfterTryingEveryHost(t *testing.T) {
+	env := newTestEnv(t, envHosts, "mixed desktop server\n")
+	env.app.Runner = &fakeRunner{respond: func(string, []string) (string, string, error) {
+		return "", "", errors.New("exit 255")
+	}}
+	if err := env.run("mixed"); err == nil {
+		t.Error("a failed relay must exit non-zero")
+	}
+	mustContain(t, env.out.String(), "relay 'proxmox' failed for desktop")
+	if len(env.sent) != 1 {
+		t.Errorf("sent = %v, want server still woken", env.sent)
+	}
+}
+
+func TestWakeBadBroadcastExitsNonZero(t *testing.T) {
+	env := newTestEnv(t, "Host nas\n    Mac aa:bb:cc:dd:ee:ff\n    Broadcast nope\n    Via proxmox\n", "")
+	if err := env.run("nas"); err == nil {
+		t.Error("a bad relay config must exit non-zero")
+	}
+	mustContain(t, env.out.String(), "bad config for nas")
+}
+
+func TestWakeWaitReportsRelayFailureWhenOtherHostsComeUp(t *testing.T) {
+	env := newTestEnv(t, envHosts, "mixed desktop server\n")
+	env.app.Runner = &fakeRunner{respond: func(_ string, args []string) (string, string, error) {
+		if args[0] == "proxmox" {
+			return "", "", errors.New("exit 255")
+		}
+		return "hostname 192.168.1.10\n", "", nil
+	}}
+	env.app.Prober = fakeProber{ports: map[string]bool{"192.168.1.10:22": true}}
+	if err := env.run("mixed", "--wait"); err == nil {
+		t.Error("a failed relay must exit non-zero even when the woken hosts are up")
+	}
+	mustContain(t, env.out.String(), "for: server (")
 }

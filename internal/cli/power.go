@@ -67,6 +67,7 @@ unless you pass -y. Uses sudo automatically when your SSH user is not root.`,
 					return nil
 				}
 			}
+			failed := false
 			for _, n := range names {
 				remote := remoteCmd
 				if sshexec.SSHOption(ctx, a.Runner, n, "user") != "root" {
@@ -75,7 +76,11 @@ unless you pass -y. Uses sudo automatically when your SSH user is not root.`,
 				fmt.Fprintf(a.Out, "%s '%s'...\n", pretty, n)
 				if err := a.Runner.RunTTY(ctx, "ssh", "-t", n, remote); err != nil {
 					fmt.Fprintf(a.Out, "%s  (failed on %s)%s\n", a.color(ansiRed), n, a.color(ansiReset))
+					failed = true
 				}
+			}
+			if failed {
+				return errSilent
 			}
 			return nil
 		},
