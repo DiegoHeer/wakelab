@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -104,4 +105,25 @@ func TestPoweroffConfirmationAccepted(t *testing.T) {
 		t.Fatalf("poweroff: %v", err)
 	}
 	mustContain(t, env.out.String(), "Power off these host(s): server ? [y/N]")
+}
+
+func TestPoweroffFailureExitsNonZeroAfterTryingEveryHost(t *testing.T) {
+	env := newTestEnv(t, envHosts, envGroups)
+	env.writeSSHConfig(t, "Host server pi\n")
+	runner := &fakeRunner{respond: func(_ string, args []string) (string, string, error) {
+		if args[0] == "-t" && args[1] == "server" {
+			return "", "", errors.New("exit 255")
+		}
+		return "", "", nil
+	}}
+	env.app.Runner = runner
+
+	if err := env.run("poweroff", "lab", "-y"); err == nil {
+		t.Error("a failed poweroff must exit non-zero")
+	}
+	mustContain(t, env.out.String(), "(failed on server)")
+	last := runner.calls[len(runner.calls)-1]
+	if last[1] != "-t" || last[2] != "pi" {
+		t.Errorf("last call = %v, want ssh -t pi", last)
+	}
 }

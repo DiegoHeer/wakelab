@@ -66,6 +66,7 @@ func (a *App) runWake(ctx context.Context, target string, opts wakeOptions) erro
 
 	var woken []host.Host
 	var skipped []string
+	failed := false
 	for _, name := range names {
 		h := findHost(hosts, name)
 		if h.Mac == "" {
@@ -81,11 +82,14 @@ func (a *App) runWake(ctx context.Context, target string, opts wakeOptions) erro
 			script, err := wol.RelayScript(h.BroadcastAddr(), h.Mac)
 			if err != nil {
 				fmt.Fprintf(a.Out, "%s  (bad config for %s: %v)%s\n", a.color(ansiRed), h.Name, err, a.color(ansiReset))
+				failed = true
 				continue
 			}
 			if _, _, err := a.Runner.Run(ctx, "ssh", relay, script); err != nil {
 				fmt.Fprintf(a.Out, "%s  (relay '%s' failed for %s — is it reachable?)%s\n",
 					a.color(ansiRed), relay, h.Name, a.color(ansiReset))
+				failed = true
+				continue
 			}
 		} else {
 			fmt.Fprintf(a.Out, "Waking '%s' (%s) via %s...\n", h.Name, h.Mac, h.BroadcastAddr())
@@ -95,9 +99,12 @@ func (a *App) runWake(ctx context.Context, target string, opts wakeOptions) erro
 		}
 		woken = append(woken, h)
 	}
-	skipErr := a.reportSkipped(target, skipped)
+	sendErr := a.reportSkipped(target, skipped)
+	if failed {
+		sendErr = errSilent
+	}
 	if !opts.wait {
-		return skipErr
+		return sendErr
 	}
 	if len(woken) == 0 {
 		fmt.Fprintf(a.Out, "%sNothing was woken, nothing to wait for.%s\n", a.color(ansiRed), a.color(ansiReset))
@@ -106,7 +113,7 @@ func (a *App) runWake(ctx context.Context, target string, opts wakeOptions) erro
 	if err := a.waitForHosts(ctx, woken, opts.port, opts.timeout); err != nil {
 		return err
 	}
-	return skipErr
+	return sendErr
 }
 
 // waitForHosts polls every 2s until every host is online or timeout passes.
